@@ -220,7 +220,8 @@ export function drawCard(ctx, card, rect, opts = {}) {
     ctx.fill();
     text(ctx, keyword, w / 2, artY + artH + 13, 11.5, suit.deep, 'center', 800);
   }
-  wrapText(ctx, card.text, w / 2, artY + artH + (keyword ? 34 : 16), w - 16, 11.5, '#3c3428', 14);
+  // Keep the rules text clear of the attack/health badges in the corners.
+  wrapText(ctx, card.text, w / 2, artY + artH + (keyword ? 34 : 16), w - 42, 11, '#3c3428', 13.5);
   // Cost gem, top-right, overlapping the band.
   ctx.beginPath();
   ctx.arc(w - 2, 2, 17, 0, Math.PI * 2);
@@ -386,15 +387,18 @@ function drawHeroPanel(ctx, rect, hero, isPlayer, state) {
 }
 
 function drawIntentBanner(ctx, state) {
-  const w = 620, x = (W - w) / 2, y = 12, h = 44;
+  // A strike that would kill the player next turn gets a louder banner.
+  const lethal = state.intent.strike > 0 && state.intent.strike >= state.player.hp;
+  const label = lethal ? `LETHAL NEXT TURN — ${state.intent.text}` : state.intent.text;
+  const w = lethal ? 700 : 620, x = (W - w) / 2, y = 12, h = 44;
   rr(ctx, x, y, w, h, 22);
-  ctx.fillStyle = 'rgba(60,16,20,0.88)';
+  ctx.fillStyle = lethal ? 'rgba(120,10,16,0.95)' : 'rgba(60,16,20,0.88)';
   ctx.fill();
-  ctx.lineWidth = 2;
-  ctx.strokeStyle = '#ff8a5c';
+  ctx.lineWidth = lethal ? 3.5 : 2;
+  ctx.strokeStyle = lethal ? '#ffd94d' : '#ff8a5c';
   ctx.stroke();
   text(ctx, '⚠', x + 30, y + h / 2, 22, '#ffb62e', 'center', 900);
-  text(ctx, state.intent.text, x + w / 2 + 12, y + h / 2, 18, '#ffe3d3', 'center', 800);
+  text(ctx, label, x + w / 2 + 12, y + h / 2, lethal ? 17 : 18, '#ffe3d3', 'center', 800);
 }
 
 function drawButton(ctx, rect, label, sub, enabled, hot) {
@@ -452,8 +456,35 @@ function drawBattle(ctx, state, t) {
   });
   drawHeroPanel(ctx, L.enemyHero, { ...state.enemy, targetable: targeting && state.validTargets.has('hero') }, false, state);
   drawHeroPanel(ctx, L.playerHero, state.player, true, state);
-  // Hint / log line above the hand.
-  text(ctx, state.hint, W / 2, 516, 16.5, '#ffeec2', 'center', 700);
+  // Hint / log line above the hand, on a pill so it stays readable over
+  // the table art and the hand's key hints.
+  ctx.font = `700 16.5px ${FONT}`;
+  const hintW = Math.min(W - 80, ctx.measureText(state.hint).width + 36);
+  rr(ctx, (W - hintW) / 2, 502, hintW, 28, 14);
+  ctx.fillStyle = 'rgba(8,24,44,0.78)';
+  ctx.fill();
+  ctx.lineWidth = 1.5;
+  ctx.strokeStyle = 'rgba(160,210,240,0.45)';
+  ctx.stroke();
+  text(ctx, state.hint, W / 2, 517, 16.5, '#ffeec2', 'center', 700);
+  // Aiming line from the selected attacker to the pointer.
+  if (state.selectedBoard >= 0 && state.mouse) {
+    const from = L.playerBoard[state.selectedBoard];
+    ctx.save();
+    ctx.setLineDash([8, 7]);
+    ctx.lineWidth = 3;
+    ctx.strokeStyle = 'rgba(255,83,71,0.9)';
+    ctx.beginPath();
+    ctx.moveTo(from.x + from.w / 2, from.y);
+    ctx.quadraticCurveTo((from.x + from.w / 2 + state.mouse.x) / 2,
+      Math.min(from.y, state.mouse.y) - 70, state.mouse.x, state.mouse.y);
+    ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.beginPath();
+    ctx.arc(state.mouse.x, state.mouse.y, 7, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.restore();
+  }
   // Player hand, selected/hovered last so it sits on top.
   const order = [...L.handRects].sort((a, b) =>
     ((a.index === state.hoverHand || a.index === state.selectedHand) ? 1 : 0) -

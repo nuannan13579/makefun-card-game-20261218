@@ -445,6 +445,7 @@ const inside = (p, r) => p.x >= r.x && p.x <= r.x + r.w && p.y >= r.y && p.y <= 
 
 canvas.addEventListener('pointermove', (event) => {
   const p = pointerPos(event);
+  state.mouse = p;
   const L = layout(state);
   state.hoverHand = -1;
   if (state.screen === 'battle') {
